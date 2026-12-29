@@ -129,6 +129,10 @@ body {
   transition: stroke 260ms ease, stroke-width 180ms ease, opacity 220ms ease;
 }
 
+.bust-nose {
+  opacity: 0.5;
+}
+
 /* Smooth element visibility toggles */
 .palimpsest-svg.hide-outline .bust-outline,
 .palimpsest-svg.hide-eyes .bust-iris,
@@ -146,6 +150,10 @@ body {
 .bust-layer.is-highlighted .bust-nose,
 .bust-layer.is-highlighted .bust-mouth {
   stroke-width: 1.1px;
+}
+
+.bust-layer.is-highlighted .bust-nose {
+  opacity: 1;
 }
 
 #bust-layers.has-highlight .bust-layer:not(.is-highlighted) {
