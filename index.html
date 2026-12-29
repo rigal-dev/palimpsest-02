@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Palimpsest 02 — Rijksmuseum Sculpture Busts</title>
+  <meta
+    name="description"
+    content="A frameless minimalist artwork overlapping aligned 0.5px single-line outlines and eyes of 84 public-domain human bust sculptures from the Rijksmuseum, Amsterdam."
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8e0d2'/%3E%3Cellipse cx='16' cy='15' rx='7' ry='9' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.55'/%3E%3Cellipse cx='16' cy='16' rx='8.5' ry='10' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.35'/%3E%3Cpath d='M11.5 13.5q2-1.4 3.5 0q-1.5 1.4-3.5 0zm5.5 0q2-1.4 3.5 0q-1.5 1.4-3.5 0z' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.85'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://iiif.micr.io" crossorigin />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="quiet-header">
+    <div class="title-group">
+      <h1 class="app-title">Palimpsest 02</h1>
+      <p class="app-subtitle">Rijksmuseum · Sculpture Busts</p>
+    </div>
+    <div class="header-actions">
+      <button
+        id="btn-mode"
+        class="mode-toggle is-continual"
+        type="button"
+        aria-pressed="true"
+        aria-label="Continual mode. Switch to static mode."
+        title="Continual mode — click for static"
+      >
+        <svg class="mode-icon icon-static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+          <circle cx="9" cy="9.5" r="1.35" />
+          <path d="M20.5 15.5l-4.5-4.5L7.5 19.5" />
+        </svg>
+        <svg class="mode-icon icon-continual" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />
+        </svg>
+      </button>
+      <button
+        id="btn-theme"
+        class="mode-toggle theme-toggle"
+        type="button"
+        aria-pressed="false"
+        aria-label="Light mode. Switch to dark mode."
+        title="Light mode — click for dark"
+      >
+        <svg class="mode-icon icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56" />
+        </svg>
+        <svg class="mode-icon icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main
+    id="canvas-surface"
+    class="canvas-surface"
+    role="button"
+    tabindex="0"
+    aria-label="Aligned Rijksmuseum bust outlines and eye drawings. Scroll or pinch to zoom, drag to pan, click anywhere or press Space for the next set."
+  >
+    <div id="layer-stack" class="shape-center">
+      <svg
+        id="palimpsest-svg"
+        class="palimpsest-svg"
+        viewBox="0 0 1000 1240"
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+      >
+        <g id="bust-layers"></g>
+      </svg>
+    </div>
+  </main>
+
+  <footer class="quiet-footer">
+    <div class="footer-meta">
+      <span id="set-indicator" class="quiet-credit">Sculpture Busts</span>
+      <span class="footer-sep" aria-hidden="true">&middot;</span>
+      <button id="btn-density" class="quiet-btn" type="button" title="Toggle between 24-bust set and all 84 busts">All 84</button>
+      <span class="footer-sep" aria-hidden="true">&middot;</span>
+      <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources</button>
+    </div>
+    <div class="footer-actions">
+      <div class="zoom-controls" aria-label="Canvas zoom">
+        <button id="btn-zoom-out" class="quiet-btn zoom-step" type="button" aria-label="Zoom out">&minus;</button>
+        <button id="btn-zoom-reset" class="quiet-btn zoom-readout" type="button" title="Reset zoom (0)">100%</button>
+        <button id="btn-zoom-in" class="quiet-btn zoom-step" type="button" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="attribution-drawer" class="drawer" aria-hidden="true" aria-label="Current set attribution">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">Current Set — Sculpture Busts</h2>
+        <p id="drawer-subtitle" class="drawer-subtitle">Rijksmuseum, Amsterdam · CC0 1.0</p>
+      </div>
+      <button id="btn-close-drawer" class="icon-btn" type="button" aria-label="Close sources">&times;</button>
+    </div>
+
+    <div id="attribution-list" class="attribution-list"></div>
+
+    <div class="drawer-legal">
+      <h3>CC0 1.0 Public Domain</h3>
+      <p>
+        All bust outlines and eye drawings are derived from studio photographs of public-domain
+        sculptures in the <strong>Rijksmuseum, Amsterdam</strong>. Derived compositions are free of
+        copyright restrictions for commercial and non-commercial use.
+      </p>
+    </div>
+  </aside>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
