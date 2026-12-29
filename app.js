@@ -1,29 +1,19 @@
 /**
  * Palimpsest 02 — Layered 0.5px Single-Line Sculpture Busts
  *
- * Always loads and overlays every aligned statue in the active collection:
- * single-line outer silhouette, circular iris outlines, single-line nose
- * contour, and single lip-parting mouth line across three museums:
- *   - Rijksmuseum, Amsterdam (84)
- *   - Victoria & Albert Museum, London (60)
- *   - National Gallery of Art, Washington (63)
+ * Loads and overlays all 207 aligned sculptures from the Rijksmuseum, V&A,
+ * and National Gallery of Art: single-line outer silhouette, circular iris
+ * outlines, simplified lower-nose contour, and single lip-parting mouth line.
  *
  * Smoothly transitions between 6 alignment anchors (Eyes, Nose, Mouth, Head,
  * Top, Base) using a retargetable easeInOutCubic tween (inspired by Vortex),
- * and lets viewers toggle each drawing element (Outline, Eyes, Nose, Mouth).
+ * and lets viewers show or hide each drawing element independently.
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STAGGER_MS = 8;
-const TRANSITION_MS = 800; // Matches Vortex's calm 800ms easeInOutCubic glide
+const TRANSITION_MS = 800;
 
-const MUSEUM_META = {
-  rijks: { short: "Rijksmuseum", name: "Rijksmuseum, Amsterdam", linkLabel: "Rijksmuseum ↗" },
-  va: { short: "V&A", name: "Victoria & Albert Museum, London", linkLabel: "V&A ↗" },
-  nga: { short: "National Gallery", name: "National Gallery of Art, Washington", linkLabel: "National Gallery ↗" },
-};
-
-const COLLECTION_ORDER = ["all", "rijks", "va", "nga"];
 const ALIGN_MODES = ["eyes", "nose", "mouth", "head", "top", "base"];
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -31,10 +21,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 let allBusts = [];
-let activeCollection = "all"; // "all" | "rijks" | "va" | "nga"
-let activeAlign = "eyes"; // "eyes" | "nose" | "mouth" | "head" | "top" | "base"
-let poolBusts = [];
-let activeItems = [];
+let activeAlign = "eyes";
 let activeSlots = []; // { item, node, curTx, curTy, curS, fromTx, fromTy, fromS, toTx, toTy, toS }
 
 const visibleLayers = {
@@ -56,19 +43,10 @@ const el = {
   layersGroup: document.getElementById("bust-layers"),
   alignControls: document.getElementById("align-controls"),
   layerControls: document.getElementById("layer-controls"),
-  btnCollection: document.getElementById("btn-collection"),
-  setIndicator: document.getElementById("set-indicator"),
   btnTheme: document.getElementById("btn-theme"),
-  btnSources: document.getElementById("btn-sources"),
   btnZoomIn: document.getElementById("btn-zoom-in"),
   btnZoomOut: document.getElementById("btn-zoom-out"),
   btnZoomReset: document.getElementById("btn-zoom-reset"),
-  btnCloseDrawer: document.getElementById("btn-close-drawer"),
-  drawer: document.getElementById("attribution-drawer"),
-  drawerBackdrop: document.getElementById("drawer-backdrop"),
-  drawerTitle: document.querySelector(".drawer-title"),
-  drawerSubtitle: document.getElementById("drawer-subtitle"),
-  attributionList: document.getElementById("attribution-list"),
 };
 
 function shuffleCopy(arr) {
@@ -78,18 +56,6 @@ function shuffleCopy(arr) {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
-}
-
-function getCollectionLabel(col = activeCollection) {
-  if (col === "all") return "All Museums";
-  return MUSEUM_META[col]?.short || col;
-}
-
-function rebuildPool() {
-  poolBusts =
-    activeCollection === "all"
-      ? allBusts
-      : allBusts.filter((b) => b.c === activeCollection);
 }
 
 function getAlignTransform(item, mode) {
@@ -164,25 +130,11 @@ function clearLayers() {
   window.clearTimeout(stampTimer);
   stopAlignTween();
   activeSlots = [];
-  el.layersGroup.classList.remove("has-highlight");
   el.layersGroup.replaceChildren();
 }
 
 function targetOpacityForCount(count) {
   return Number(Math.max(0.068, Math.min(0.14, 6.2 / Math.max(count, 40))).toFixed(4));
-}
-
-function updateFooterLabels() {
-  const total = poolBusts.length;
-  if (el.btnCollection) {
-    el.btnCollection.textContent = getCollectionLabel();
-  }
-  if (el.setIndicator) {
-    el.setIndicator.textContent = `${total} Busts`;
-  }
-  if (el.btnSources) {
-    el.btnSources.textContent = `Sources (${total})`;
-  }
 }
 
 /* --------------------------------------------------------------------------
@@ -205,7 +157,6 @@ function transitionToAlignment(mode) {
   updateAlignButtonsUi();
 
   const now = performance.now();
-  // Retarget each bust cleanly from its *current* interpolated transform so rapid clicks never jump
   for (let i = 0; i < activeSlots.length; i++) {
     const slot = activeSlots[i];
     const [tx, ty, s] = getAlignTransform(slot.item, mode);
@@ -265,28 +216,22 @@ function toggleLayerElement(key) {
 }
 
 /* --------------------------------------------------------------------------
-   Render Every Single Statue in the Active Collection (Never a Subset)
+   Render Every Single Statue (All 207)
    -------------------------------------------------------------------------- */
 
 function renderAllStatues() {
-  if (poolBusts.length === 0) return;
+  if (allBusts.length === 0) return;
 
   renderToken += 1;
   const token = renderToken;
   clearLayers();
 
-  const items = shuffleCopy(poolBusts);
+  const items = shuffleCopy(allBusts);
   const targetOpacity = targetOpacityForCount(items.length);
-  const batchPerTick = items.length > 100 ? 4 : 2;
+  const batchPerTick = 4;
 
-  activeItems = items;
   el.svg.dataset.count = String(items.length);
   el.svg.dataset.align = activeAlign;
-  updateFooterLabels();
-
-  if (el.drawer.classList.contains("is-open")) {
-    renderAttributionList();
-  }
 
   let i = 0;
   const stampNext = () => {
@@ -327,143 +272,6 @@ function renderAllStatues() {
   };
 
   stampNext();
-}
-
-function cycleCollection() {
-  const idx = COLLECTION_ORDER.indexOf(activeCollection);
-  activeCollection = COLLECTION_ORDER[(idx + 1) % COLLECTION_ORDER.length];
-  rebuildPool();
-  renderAllStatues();
-}
-
-/* --------------------------------------------------------------------------
-   Scholarly Attribution Drawer (Hover a bust to highlight its lines)
-   -------------------------------------------------------------------------- */
-
-function setHighlightedBust(uid) {
-  const nodes = el.layersGroup.querySelectorAll(".bust-layer");
-  if (!uid) {
-    el.layersGroup.classList.remove("has-highlight");
-    nodes.forEach((n) => n.classList.remove("is-highlighted"));
-    return;
-  }
-  let matched = false;
-  nodes.forEach((n) => {
-    const isHit = n.dataset.bustId === uid;
-    n.classList.toggle("is-highlighted", isHit);
-    if (isHit) matched = true;
-  });
-  el.layersGroup.classList.toggle("has-highlight", matched);
-}
-
-const DRAWER_PAGE_SIZE = 36;
-let drawerItems = [];
-let drawerRenderedCount = 0;
-
-function createSourceCard(item) {
-  const uid = `${item.c}:${item.id}`;
-  const metaInfo = MUSEUM_META[item.c] || { short: "", linkLabel: "Museum ↗" };
-
-  const card = document.createElement("article");
-  card.className = "source-card";
-  card.addEventListener("mouseenter", () => setHighlightedBust(uid));
-  card.addEventListener("mouseleave", () => setHighlightedBust(null));
-
-  const thumb = document.createElement("img");
-  thumb.className = "source-thumb";
-  thumb.src = item.s;
-  thumb.alt = item.t;
-  thumb.loading = "lazy";
-  thumb.decoding = "async";
-  thumb.referrerPolicy = "no-referrer";
-
-  const meta = document.createElement("div");
-  meta.className = "source-meta";
-
-  const title = document.createElement("h4");
-  title.className = "source-title";
-  title.textContent = item.t;
-
-  const artist = document.createElement("p");
-  artist.className = "source-artist";
-  artist.textContent = item.d ? `${item.a} (${item.d})` : item.a;
-
-  const links = document.createElement("div");
-  links.className = "source-links";
-
-  const idSpan = document.createElement("span");
-  idSpan.className = "source-id";
-  idSpan.textContent = item.id;
-
-  const webLink = document.createElement("a");
-  webLink.className = "source-link";
-  webLink.href = item.u;
-  webLink.target = "_blank";
-  webLink.rel = "noopener noreferrer";
-  webLink.textContent = metaInfo.linkLabel;
-
-  links.append(idSpan, webLink);
-  meta.append(title, artist, links);
-  card.append(thumb, meta);
-  return card;
-}
-
-function appendNextDrawerBatch() {
-  const existingBtn = el.attributionList.querySelector(".drawer-load-more");
-  if (existingBtn) existingBtn.remove();
-
-  const nextEnd = Math.min(drawerItems.length, drawerRenderedCount + DRAWER_PAGE_SIZE);
-  const fragment = document.createDocumentFragment();
-  for (let i = drawerRenderedCount; i < nextEnd; i++) {
-    fragment.appendChild(createSourceCard(drawerItems[i]));
-  }
-  drawerRenderedCount = nextEnd;
-
-  if (drawerRenderedCount < drawerItems.length) {
-    const moreBtn = document.createElement("button");
-    moreBtn.type = "button";
-    moreBtn.className = "drawer-load-more";
-    moreBtn.textContent = `Show more (${drawerRenderedCount} of ${drawerItems.length})`;
-    moreBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      appendNextDrawerBatch();
-    });
-    fragment.appendChild(moreBtn);
-  }
-
-  el.attributionList.appendChild(fragment);
-}
-
-function renderAttributionList() {
-  el.attributionList.innerHTML = "";
-  el.attributionList.scrollTop = 0;
-  drawerItems = activeItems.length > 0 ? activeItems : poolBusts;
-  drawerRenderedCount = 0;
-  const colName = activeCollection === "all" ? "3 Museums" : getCollectionLabel();
-
-  if (el.drawerTitle) {
-    el.drawerTitle.textContent = `${colName} — ${drawerItems.length} Busts`;
-  }
-  if (el.drawerSubtitle) {
-    el.drawerSubtitle.textContent =
-      activeCollection === "all"
-        ? "Rijksmuseum · V&A · National Gallery of Art"
-        : MUSEUM_META[activeCollection]?.name || "";
-  }
-
-  appendNextDrawerBatch();
-}
-
-function setDrawerOpen(open) {
-  if (open) {
-    renderAttributionList();
-  } else {
-    setHighlightedBust(null);
-  }
-  el.drawer.classList.toggle("is-open", open);
-  el.drawer.setAttribute("aria-hidden", String(!open));
-  el.drawerBackdrop.hidden = !open;
-  el.btnSources?.setAttribute("aria-expanded", String(open));
 }
 
 /* --------------------------------------------------------------------------
@@ -540,7 +348,6 @@ function resetZoom() {
 el.surface.addEventListener(
   "wheel",
   (e) => {
-    if (el.drawer.classList.contains("is-open")) return;
     e.preventDefault();
     el.surface.classList.add("is-wheeling");
     window.clearTimeout(wheelResetTimer);
@@ -633,26 +440,22 @@ el.surface.addEventListener("pointercancel", endPointer);
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
-    if (el.drawer.classList.contains("is-open")) {
-      setDrawerOpen(false);
-    } else if (zoom !== 1 || panX !== 0 || panY !== 0) {
+    if (zoom !== 1 || panX !== 0 || panY !== 0) {
       resetZoom();
     }
-  } else if (!el.drawer.classList.contains("is-open")) {
-    if (e.key === "+" || e.key === "=") {
-      e.preventDefault();
-      zoomAt(zoom * ZOOM_STEP);
-    } else if (e.key === "-" || e.key === "_") {
-      e.preventDefault();
-      zoomAt(zoom / ZOOM_STEP);
-    } else if (e.key === "0") {
-      e.preventDefault();
-      resetZoom();
-    } else if (e.key === "d" || e.key === "D") {
-      toggleDarkMode();
-    } else if (e.key >= "1" && e.key <= "6") {
-      transitionToAlignment(ALIGN_MODES[Number(e.key) - 1]);
-    }
+  } else if (e.key === "+" || e.key === "=") {
+    e.preventDefault();
+    zoomAt(zoom * ZOOM_STEP);
+  } else if (e.key === "-" || e.key === "_") {
+    e.preventDefault();
+    zoomAt(zoom / ZOOM_STEP);
+  } else if (e.key === "0") {
+    e.preventDefault();
+    resetZoom();
+  } else if (e.key === "d" || e.key === "D") {
+    toggleDarkMode();
+  } else if (e.key >= "1" && e.key <= "6") {
+    transitionToAlignment(ALIGN_MODES[Number(e.key) - 1]);
   }
 });
 
@@ -716,11 +519,6 @@ el.layerControls?.addEventListener("click", (e) => {
   toggleLayerElement(btn.dataset.layer);
 });
 
-el.btnCollection?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  cycleCollection();
-});
-
 el.btnTheme?.addEventListener("click", (e) => {
   e.stopPropagation();
   toggleDarkMode();
@@ -741,22 +539,12 @@ el.btnZoomReset?.addEventListener("click", (e) => {
   resetZoom();
 });
 
-el.btnSources?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  setDrawerOpen(!el.drawer.classList.contains("is-open"));
-});
-
-el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
-el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
-
 async function init() {
-  const res = await fetch("./data/busts.json?v=8");
+  const res = await fetch("./data/busts.json?v=9");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
-  rebuildPool();
   updateAlignButtonsUi();
   applyLayerVisibility();
-  updateFooterLabels();
   renderAllStatues();
 }
 

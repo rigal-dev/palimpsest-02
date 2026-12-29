@@ -12,12 +12,10 @@ Live: https://rigal-dev.github.io/palimpsest-02/
 
 ## Interaction
 
-- **Align (top center, or keys `1`–`6`):** smoothly transitions all 207 sculptures (`800ms` retargetable cubic easing) to align by **Eyes**, **Nose**, **Mouth**, **Head** (head size), **Top** (crown point), or **Base** (plinth baseline).
-- **Elements (bottom center):** show or hide **Outline**, **Eyes**, **Nose**, and **Mouth** independently.
+- **Align (bottom center, or keys `1`–`6`):** smoothly transitions all 207 sculptures (`800ms` retargetable cubic easing) to align by **Eyes**, **Nose**, **Mouth**, **Head** (head size), **Top** (crown point), or **Base** (plinth baseline).
+- **Show (bottom center):** show or hide **Outline**, **Eyes**, **Nose**, and **Mouth** independently.
 - **Light / Dark mode** (top right, or press `D`): switches between warm archival paper with carbon-ink hairlines and deep charcoal with luminous parchment lines.
-- **Collection cycler** (bottom left): cycle between **All Museums (207)**, **Rijksmuseum (84)**, **V&A (60)**, and **National Gallery (63)** — always loading every bust in that collection.
 - **Scroll, pinch, or use `−` / `+`** to zoom (50%–600%) and drag to pan while keeping crisp `0.5px` vector hairlines at every magnification without reloading.
-- **Sources** opens the scholarly attribution drawer with museum thumbnails, sculptor, title, date, object number, direct collection links, and hover-to-highlight inspection of each individual bust's lines.
 
 ## Collections & Open Access
 
