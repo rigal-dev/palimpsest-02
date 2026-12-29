@@ -11,12 +11,12 @@
   <link
     rel="icon"
     type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8e0d2'/%3E%3Cellipse cx='16' cy='15' rx='7' ry='9' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.55'/%3E%3Cellipse cx='16' cy='16' rx='8.5' ry='10' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.35'/%3E%3Cpath d='M11.2 13.5q2-1.4 3.6 0q-1.6 1.4-3.6 0zm6 0q2-1.4 3.6 0q-1.6 1.4-3.6 0z' fill='none' stroke='%231d1a17' stroke-width='0.85' opacity='0.85'/%3E%3Ccircle cx='13' cy='13.5' r='0.9' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.9'/%3E%3Ccircle cx='19' cy='13.5' r='0.9' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.9'/%3E%3C/svg%3E"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8e0d2'/%3E%3Cellipse cx='16' cy='15' rx='7' ry='9' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.55'/%3E%3Cellipse cx='16' cy='16' rx='8.5' ry='10' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.35'/%3E%3Ccircle cx='13' cy='13.5' r='1.35' fill='none' stroke='%231d1a17' stroke-width='0.85' opacity='0.85'/%3E%3Ccircle cx='19' cy='13.5' r='1.35' fill='none' stroke='%231d1a17' stroke-width='0.85' opacity='0.85'/%3E%3C/svg%3E"
   />
   <link rel="preconnect" href="https://iiif.micr.io" crossorigin />
   <link rel="preconnect" href="https://framemark.vam.ac.uk" crossorigin />
   <link rel="preconnect" href="https://api.nga.gov" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <header class="quiet-header">
@@ -27,11 +27,11 @@
     <div class="header-actions">
       <button
         id="btn-mode"
-        class="mode-toggle is-continual"
+        class="mode-toggle"
         type="button"
-        aria-pressed="true"
-        aria-label="Continual mode. Switch to static mode."
-        title="Continual mode — click for static"
+        aria-pressed="false"
+        aria-label="Static mode. Switch to continual morphing mode."
+        title="Static mode — click for continual"
       >
         <svg class="mode-icon icon-static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
@@ -66,7 +66,7 @@
     class="canvas-surface"
     role="button"
     tabindex="0"
-    aria-label="Aligned museum sculpture bust outlines, eyes, and central irises. Scroll or pinch to zoom, drag to pan, click anywhere or press Space for the next set."
+    aria-label="Aligned museum sculpture bust outlines and iris outlines. Scroll or pinch to zoom, drag to pan, click anywhere or press Space to redraw."
   >
     <div id="layer-stack" class="shape-center">
       <svg
@@ -85,11 +85,11 @@
     <div class="footer-meta">
       <button id="btn-collection" class="quiet-btn" type="button" title="Cycle museum collection (All, Rijksmuseum, V&amp;A, National Gallery)">All Museums</button>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <span id="set-indicator" class="quiet-credit">24 of 207</span>
+      <span id="set-indicator" class="quiet-credit">207 Busts</span>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <button id="btn-density" class="quiet-btn" type="button" title="Toggle between 24-bust set and all busts in collection">All 207</button>
+      <button id="btn-density" class="quiet-btn is-active" type="button" title="Switch to 24-bust layered set">Set of 24</button>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources (24)</button>
+      <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources (207)</button>
     </div>
     <div class="footer-actions">
       <div class="zoom-controls" aria-label="Canvas zoom">
@@ -104,7 +104,7 @@
   <aside id="attribution-drawer" class="drawer" aria-hidden="true" aria-label="Current set attribution">
     <div class="drawer-header">
       <div>
-        <h2 class="drawer-title">Current Set — Sculpture Busts</h2>
+        <h2 class="drawer-title">3 Museums — 207 Busts</h2>
         <p id="drawer-subtitle" class="drawer-subtitle">Rijksmuseum · V&amp;A · National Gallery of Art</p>
       </div>
       <button id="btn-close-drawer" class="icon-btn" type="button" aria-label="Close sources">&times;</button>
@@ -115,7 +115,7 @@
     <div class="drawer-legal">
       <h3>Open Access &amp; Public Domain</h3>
       <p>
-        All bust outlines, eye contours, and central irises are derived from studio photographs of
+        All bust silhouettes and iris outlines are derived from studio photographs of
         public-domain and open-access sculptures from the <strong>Rijksmuseum, Amsterdam</strong> (CC0 1.0),
         the <strong>Victoria &amp; Albert Museum, London</strong>, and the
         <strong>National Gallery of Art, Washington</strong> (CC0 1.0).
@@ -123,6 +123,6 @@
     </div>
   </aside>
 
-  <script src="./app.js?v=2" type="module"></script>
+  <script src="./app.js?v=3" type="module"></script>
 </body>
 </html>

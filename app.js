@@ -34,8 +34,8 @@ let activeCollection = "all"; // "all" | "rijks" | "va" | "nga"
 let poolBusts = [];
 let dealQueue = [];
 let activeItems = [];
-let appMode = "continual"; // "continual" | "static"
-let showAllBusts = false;
+let appMode = "static"; // "continual" | "static"
+let showAllBusts = true;
 
 let renderToken = 0;
 let stampTimer = null;
@@ -140,16 +140,7 @@ function createBustSvgGroup(item, isContinual = false) {
   const outline = document.createElementNS(SVG_NS, "path");
   outline.setAttribute("class", "bust-outline");
   outline.setAttribute("d", item.o);
-
-  const leftEye = document.createElementNS(SVG_NS, "path");
-  leftEye.setAttribute("class", "bust-eye");
-  leftEye.setAttribute("d", item.el);
-
-  const rightEye = document.createElementNS(SVG_NS, "path");
-  rightEye.setAttribute("class", "bust-eye");
-  rightEye.setAttribute("d", item.er);
-
-  g.append(outline, leftEye, rightEye);
+  g.appendChild(outline);
 
   const leftIris = createIrisCircle(item.il);
   const rightIris = createIrisCircle(item.ir);
@@ -885,7 +876,7 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json?v=2");
+  const res = await fetch("./data/busts.json?v=3");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();
@@ -893,7 +884,11 @@ async function init() {
   updateModeToggleUi();
   updateFooterLabels();
   if (poolBusts.length > 0) {
-    startContinualMode();
+    if (showAllBusts || appMode === "static") {
+      renderStaticComposition();
+    } else {
+      startContinualMode();
+    }
   }
 }
 
