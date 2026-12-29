@@ -6,7 +6,7 @@
   <title>Palimpsest 02 — Sculpture Busts</title>
   <meta
     name="description"
-    content="A frameless minimalist artwork overlapping aligned 0.5px single-line outlines, iris outlines, and mouth lines of 207 human bust sculptures from the Rijksmuseum, V&A, and National Gallery of Art."
+    content="A frameless minimalist artwork overlapping aligned 0.5px single-line outlines, iris outlines, and mouth lines of all 207 human bust sculptures from the Rijksmuseum, V&A, and National Gallery of Art."
   />
   <link
     rel="icon"
@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://iiif.micr.io" crossorigin />
   <link rel="preconnect" href="https://framemark.vam.ac.uk" crossorigin />
   <link rel="preconnect" href="https://api.nga.gov" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <header class="quiet-header">
@@ -25,23 +25,6 @@
       <p class="app-subtitle">Rijksmuseum · V&amp;A · National Gallery of Art</p>
     </div>
     <div class="header-actions">
-      <button
-        id="btn-mode"
-        class="mode-toggle"
-        type="button"
-        aria-pressed="false"
-        aria-label="Static mode. Switch to continual morphing mode."
-        title="Static mode — click for continual"
-      >
-        <svg class="mode-icon icon-static" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-          <circle cx="9" cy="9.5" r="1.35" />
-          <path d="M20.5 15.5l-4.5-4.5L7.5 19.5" />
-        </svg>
-        <svg class="mode-icon icon-continual" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />
-        </svg>
-      </button>
       <button
         id="btn-theme"
         class="mode-toggle theme-toggle"
@@ -66,7 +49,7 @@
     class="canvas-surface"
     role="button"
     tabindex="0"
-    aria-label="Aligned museum sculpture bust outlines and iris outlines. Scroll or pinch to zoom, drag to pan, click anywhere or press Space to redraw."
+    aria-label="Aligned museum sculpture bust outlines, iris outlines, and mouth lines. Scroll or pinch to zoom, drag to pan, click anywhere or press Space to redraw."
   >
     <div id="layer-stack" class="shape-center">
       <svg
@@ -87,8 +70,6 @@
       <span class="footer-sep" aria-hidden="true">&middot;</span>
       <span id="set-indicator" class="quiet-credit">207 Busts</span>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <button id="btn-density" class="quiet-btn is-active" type="button" title="Switch to 24-bust layered set">Set of 24</button>
-      <span class="footer-sep" aria-hidden="true">&middot;</span>
       <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources (207)</button>
     </div>
     <div class="footer-actions">
@@ -101,7 +82,7 @@
   </footer>
 
   <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
-  <aside id="attribution-drawer" class="drawer" aria-hidden="true" aria-label="Current set attribution">
+  <aside id="attribution-drawer" class="drawer" aria-hidden="true" aria-label="Collection attribution">
     <div class="drawer-header">
       <div>
         <h2 class="drawer-title">3 Museums — 207 Busts</h2>
@@ -123,6 +104,6 @@
     </div>
   </aside>
 
-  <script src="./app.js?v=4" type="module"></script>
+  <script src="./app.js?v=5" type="module"></script>
 </body>
 </html>

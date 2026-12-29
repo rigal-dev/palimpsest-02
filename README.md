@@ -12,13 +12,12 @@ Live: https://rigal-dev.github.io/palimpsest-02/
 
 ## Interaction
 
-- **All / Set of 24** (bottom left): overlays all aligned busts in the active collection by default (all 207 across 3 museums), or toggles down to a 24-bust set.
-- **Continual / Static mode** (top right): switch to a continuously morphing 24-bust stack, or keep static compositions.
+- **Every statue loads:** All 207 aligned busts load and layer together across the three collections (never a subset).
 - **Light / Dark mode** (top right, or press `D`): switches between warm archival paper with carbon-ink hairlines and deep charcoal with luminous parchment lines.
-- **Collection cycler** (bottom left): cycle between **All Museums (207)**, **Rijksmuseum (84)**, **V&A (60)**, and **National Gallery (63)**.
-- **Click anywhere** (or press `Space`) to redraw / deal a fresh order.
+- **Collection cycler** (bottom left): cycle between **All Museums (207)**, **Rijksmuseum (84)**, **V&A (60)**, and **National Gallery (63)** — always loading every bust in that collection.
+- **Click anywhere** (or press `Space`) to redraw every bust in a fresh order.
 - **Scroll, pinch, or use `−` / `+`** to zoom (50%–600%) and drag to pan while keeping crisp `0.5px` vector hairlines at every magnification.
-- **Sources** opens the scholarly attribution drawer with museum thumbnails, sculptor, title, date, object number, direct collection links, and hover-to-highlight inspection of each individual bust's outline and irises.
+- **Sources** opens the scholarly attribution drawer with museum thumbnails, sculptor, title, date, object number, direct collection links, and hover-to-highlight inspection of each individual bust's outline, irises, and mouth.
 
 ## Collections & Open Access
 

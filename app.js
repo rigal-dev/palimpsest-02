@@ -1,25 +1,16 @@
 /**
  * Palimpsest 02 — Layered 0.5px Single-Line Sculpture Busts
  *
- * Overlays aligned single-line outer silhouettes, single-line eye contours,
- * and central circular irises extracted from 207 no-background studio
- * photographs of human bust sculptures across three collections:
+ * Always loads and overlays every aligned statue in the active collection
+ * (never a subset): single-line outer silhouette, circular iris outlines,
+ * and a single lip-parting mouth line per sculpture across three museums:
  *   - Rijksmuseum, Amsterdam (84)
  *   - Victoria & Albert Museum, London (60)
  *   - National Gallery of Art, Washington (63)
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const SET_SIZE = 24;
-const SET_LAYER_OPACITY = 0.24;
-
-const STATIC_STAGGER_MS = 38;
-const ALL_STAGGER_MS = 8;
-
-const CONTINUAL_SWAP_MS = 460;
-const CONTINUAL_FADE_MS = 960;
-const CONTINUAL_INITIAL_STAGGER_MS = 48;
-const CONTINUAL_INITIAL_FADE_MS = 420;
+const STAGGER_MS = 8;
 
 const MUSEUM_META = {
   rijks: { short: "Rijksmuseum", name: "Rijksmuseum, Amsterdam", linkLabel: "Rijksmuseum ↗" },
@@ -32,17 +23,10 @@ const COLLECTION_ORDER = ["all", "rijks", "va", "nga"];
 let allBusts = [];
 let activeCollection = "all"; // "all" | "rijks" | "va" | "nga"
 let poolBusts = [];
-let dealQueue = [];
 let activeItems = [];
-let appMode = "static"; // "continual" | "static"
-let showAllBusts = true;
 
 let renderToken = 0;
 let stampTimer = null;
-let continualRafId = null;
-let continualSlots = [];
-let continualLastSwapAt = 0;
-let continualLastInitialAt = 0;
 
 const el = {
   surface: document.getElementById("canvas-surface"),
@@ -51,9 +35,7 @@ const el = {
   layersGroup: document.getElementById("bust-layers"),
   btnCollection: document.getElementById("btn-collection"),
   setIndicator: document.getElementById("set-indicator"),
-  btnMode: document.getElementById("btn-mode"),
   btnTheme: document.getElementById("btn-theme"),
-  btnDensity: document.getElementById("btn-density"),
   btnSources: document.getElementById("btn-sources"),
   btnZoomIn: document.getElementById("btn-zoom-in"),
   btnZoomOut: document.getElementById("btn-zoom-out"),
@@ -85,40 +67,6 @@ function rebuildPool() {
     activeCollection === "all"
       ? allBusts
       : allBusts.filter((b) => b.c === activeCollection);
-  dealQueue = shuffleCopy(poolBusts);
-}
-
-function pullNextBust(excludeIds = null) {
-  if (poolBusts.length === 0) return null;
-  let attempts = 0;
-  while (attempts < poolBusts.length + 2) {
-    if (dealQueue.length === 0) {
-      dealQueue = shuffleCopy(poolBusts);
-    }
-    const candidate = dealQueue.shift();
-    const uid = `${candidate.c}:${candidate.id}`;
-    if (!excludeIds || !excludeIds.has(uid)) {
-      return candidate;
-    }
-    dealQueue.push(candidate);
-    attempts += 1;
-  }
-  return dealQueue.shift() || poolBusts[0];
-}
-
-function dealBatch(count) {
-  if (count >= poolBusts.length) {
-    return shuffleCopy(poolBusts);
-  }
-  const picked = [];
-  const used = new Set();
-  while (picked.length < count && picked.length < poolBusts.length) {
-    const item = pullNextBust(used);
-    if (!item) break;
-    used.add(`${item.c}:${item.id}`);
-    picked.push(item);
-  }
-  return picked;
 }
 
 function createIrisCircle(irisTuple) {
@@ -131,9 +79,9 @@ function createIrisCircle(irisTuple) {
   return circle;
 }
 
-function createBustSvgGroup(item, isContinual = false) {
+function createBustSvgGroup(item) {
   const g = document.createElementNS(SVG_NS, "g");
-  g.setAttribute("class", isContinual ? "bust-layer is-continual-slot" : "bust-layer");
+  g.setAttribute("class", "bust-layer");
   g.dataset.bustId = `${item.c}:${item.id}`;
   g.style.opacity = "0";
 
@@ -157,182 +105,47 @@ function createBustSvgGroup(item, isContinual = false) {
   return g;
 }
 
-function stopContinualLoop() {
-  if (continualRafId !== null) {
-    cancelAnimationFrame(continualRafId);
-    continualRafId = null;
-  }
-}
-
 function clearLayers() {
   window.clearTimeout(stampTimer);
-  stopContinualLoop();
-  continualSlots = [];
   el.layersGroup.classList.remove("has-highlight");
   el.layersGroup.replaceChildren();
 }
 
-function currentTargetOpacity(countOverride = null) {
-  const count = countOverride ?? (showAllBusts ? poolBusts.length : Math.min(SET_SIZE, poolBusts.length));
-  if (!showAllBusts) return SET_LAYER_OPACITY;
-  // Smoothly scale layer opacity for larger aggregates (60..207) so eyes & hairlines stay gossamer
-  return Number(Math.max(0.068, Math.min(0.16, 6.2 / Math.max(count, 24))).toFixed(4));
+function targetOpacityForCount(count) {
+  // Smoothly scale per-layer opacity so the aggregate stays gossamer across 60..207 statues
+  return Number(Math.max(0.068, Math.min(0.14, 6.2 / Math.max(count, 40))).toFixed(4));
 }
 
 function updateFooterLabels() {
   const total = poolBusts.length;
-  const shown = showAllBusts ? total : Math.min(SET_SIZE, total);
-
   if (el.btnCollection) {
     el.btnCollection.textContent = getCollectionLabel();
   }
   if (el.setIndicator) {
-    el.setIndicator.textContent = showAllBusts
-      ? `${total} Busts`
-      : `${shown} of ${total}`;
-  }
-  if (el.btnDensity) {
-    el.btnDensity.textContent = showAllBusts ? `Set of ${SET_SIZE}` : `All ${total}`;
-    el.btnDensity.classList.toggle("is-active", showAllBusts);
-    el.btnDensity.title = showAllBusts
-      ? `Switch to ${SET_SIZE}-bust layered set`
-      : `Overlay all ${total} aligned busts at once`;
+    el.setIndicator.textContent = `${total} Busts`;
   }
   if (el.btnSources) {
-    el.btnSources.textContent = `Sources (${shown})`;
+    el.btnSources.textContent = `Sources (${total})`;
   }
 }
 
 /* --------------------------------------------------------------------------
-   Continual Morphing Mode (24 aligned busts continuously dissolving & emerging)
+   Render Every Single Statue in the Active Collection (Never a Subset)
    -------------------------------------------------------------------------- */
 
-function startContinualMode() {
-  if (poolBusts.length === 0) return;
-
-  if (showAllBusts) {
-    renderStaticComposition();
-    return;
-  }
-
-  renderToken += 1;
-  const token = renderToken;
-  clearLayers();
-
-  const targetCount = Math.min(SET_SIZE, poolBusts.length);
-  const baseOpacity = currentTargetOpacity(targetCount);
-
-  el.svg.dataset.mode = "continual";
-  continualLastSwapAt = performance.now();
-  continualLastInitialAt = 0;
-  activeItems = [];
-  updateFooterLabels();
-
-  const getActiveIdSet = () =>
-    new Set(continualSlots.filter((s) => s.state !== "exiting").map((s) => `${s.item.c}:${s.item.id}`));
-
-  const syncActiveItems = () => {
-    activeItems = continualSlots.filter((s) => s.state !== "exiting").map((s) => s.item);
-  };
-
-  const tick = (now) => {
-    if (appMode !== "continual" || showAllBusts || token !== renderToken) return;
-
-    const liveSlots = continualSlots.filter((s) => s.state !== "exiting");
-
-    if (liveSlots.length < targetCount) {
-      if (now - continualLastInitialAt >= CONTINUAL_INITIAL_STAGGER_MS) {
-        const nextItem = pullNextBust(getActiveIdSet());
-        if (nextItem) {
-          const node = createBustSvgGroup(nextItem, true);
-          el.layersGroup.appendChild(node);
-          continualSlots.push({
-            item: nextItem,
-            node,
-            state: "entering",
-            alpha: 0,
-            fadeStart: now,
-            fadeDuration: CONTINUAL_INITIAL_FADE_MS,
-          });
-          continualLastInitialAt = now;
-          continualLastSwapAt = now;
-          syncActiveItems();
-        }
-      }
-    } else if (now - continualLastSwapAt >= CONTINUAL_SWAP_MS && poolBusts.length > targetCount) {
-      const oldest = liveSlots.find((s) => s.state === "steady") || liveSlots[0];
-      if (oldest) {
-        oldest.state = "exiting";
-        oldest.fadeStart = now;
-        oldest.fadeStartAlpha = oldest.alpha;
-        oldest.fadeDuration = CONTINUAL_FADE_MS;
-
-        const nextItem = pullNextBust(getActiveIdSet());
-        if (nextItem) {
-          const node = createBustSvgGroup(nextItem, true);
-          el.layersGroup.appendChild(node);
-          continualSlots.push({
-            item: nextItem,
-            node,
-            state: "entering",
-            alpha: 0,
-            fadeStart: now,
-            fadeDuration: CONTINUAL_FADE_MS,
-          });
-        }
-        continualLastSwapAt = now;
-        syncActiveItems();
-      }
-    }
-
-    for (let i = continualSlots.length - 1; i >= 0; i--) {
-      const slot = continualSlots[i];
-      if (slot.state === "entering") {
-        const t = Math.min(1, (now - slot.fadeStart) / slot.fadeDuration);
-        slot.alpha = t * (2 - t);
-        if (t >= 1) {
-          slot.alpha = 1;
-          slot.state = "steady";
-        }
-        slot.node.style.opacity = (baseOpacity * slot.alpha).toFixed(4);
-      } else if (slot.state === "exiting") {
-        const t = Math.min(1, (now - slot.fadeStart) / slot.fadeDuration);
-        const startA = slot.fadeStartAlpha ?? 1;
-        slot.alpha = startA * (1 - t);
-        if (t >= 1 || slot.alpha <= 0.002) {
-          slot.node.remove();
-          continualSlots.splice(i, 1);
-        } else {
-          slot.node.style.opacity = (baseOpacity * slot.alpha).toFixed(4);
-        }
-      }
-    }
-
-    continualRafId = requestAnimationFrame(tick);
-  };
-
-  continualRafId = requestAnimationFrame(tick);
-}
-
-/* --------------------------------------------------------------------------
-   Static Layered Mode (Plots each bust outline, eyes & irises onto paper)
-   -------------------------------------------------------------------------- */
-
-function renderStaticComposition() {
+function renderAllStatues() {
   if (poolBusts.length === 0) return;
 
   renderToken += 1;
   const token = renderToken;
   clearLayers();
 
-  const count = showAllBusts ? poolBusts.length : Math.min(SET_SIZE, poolBusts.length);
-  const items = dealBatch(count);
-  const targetOpacity = currentTargetOpacity(count);
-  const staggerMs = showAllBusts ? ALL_STAGGER_MS : STATIC_STAGGER_MS;
-  const batchPerTick = showAllBusts && items.length > 100 ? 3 : 1;
+  const items = shuffleCopy(poolBusts);
+  const targetOpacity = targetOpacityForCount(items.length);
+  const batchPerTick = items.length > 100 ? 4 : 2;
 
   activeItems = items;
-  el.svg.dataset.mode = showAllBusts ? "all" : "static";
+  el.svg.dataset.count = String(items.length);
   updateFooterLabels();
 
   if (el.drawer.classList.contains("is-open")) {
@@ -344,7 +157,7 @@ function renderStaticComposition() {
     if (token !== renderToken || i >= items.length) return;
     const chunk = [];
     for (let k = 0; k < batchPerTick && i < items.length; k++) {
-      const node = createBustSvgGroup(items[i], false);
+      const node = createBustSvgGroup(items[i]);
       el.layersGroup.appendChild(node);
       chunk.push(node);
       i += 1;
@@ -356,104 +169,22 @@ function renderStaticComposition() {
       }
     });
     if (i < items.length) {
-      stampTimer = window.setTimeout(stampNext, staggerMs);
+      stampTimer = window.setTimeout(stampNext, STAGGER_MS);
     }
   };
 
   stampNext();
 }
 
-function handleCanvasAdvance() {
-  if (showAllBusts) {
-    renderStaticComposition();
-  } else if (appMode === "continual") {
-    startContinualMode();
-  } else {
-    renderStaticComposition();
-  }
-}
-
-/* --------------------------------------------------------------------------
-   Collection, Mode & Density Toggles
-   -------------------------------------------------------------------------- */
-
 function cycleCollection() {
   const idx = COLLECTION_ORDER.indexOf(activeCollection);
   activeCollection = COLLECTION_ORDER[(idx + 1) % COLLECTION_ORDER.length];
   rebuildPool();
-  updateModeToggleUi();
-  if (showAllBusts || appMode === "static") {
-    renderStaticComposition();
-  } else {
-    startContinualMode();
-  }
-  if (el.drawer.classList.contains("is-open")) {
-    renderAttributionList();
-  }
-}
-
-function updateModeToggleUi() {
-  if (!el.btnMode) return;
-  const isContinual = appMode === "continual" && !showAllBusts;
-  el.btnMode.classList.toggle("is-continual", isContinual);
-  el.btnMode.setAttribute("aria-pressed", String(isContinual));
-  el.btnMode.setAttribute(
-    "aria-label",
-    isContinual
-      ? "Continual mode. Switch to static mode."
-      : "Static mode. Switch to continual morphing mode."
-  );
-  el.btnMode.title = isContinual
-    ? "Continual mode — click for static"
-    : "Static mode — click for continual";
-}
-
-function toggleMode() {
-  if (showAllBusts) {
-    showAllBusts = false;
-    appMode = "continual";
-    updateModeToggleUi();
-    startContinualMode();
-    return;
-  }
-
-  if (appMode === "static") {
-    appMode = "continual";
-    updateModeToggleUi();
-    startContinualMode();
-  } else {
-    appMode = "static";
-    stopContinualLoop();
-    const baseOpacity = currentTargetOpacity(SET_SIZE);
-    for (let i = continualSlots.length - 1; i >= 0; i--) {
-      const slot = continualSlots[i];
-      if (slot.state === "exiting") {
-        slot.node.remove();
-        continualSlots.splice(i, 1);
-      } else {
-        slot.node.classList.remove("is-continual-slot");
-        slot.node.style.opacity = String(baseOpacity);
-      }
-    }
-    el.svg.dataset.mode = "static";
-    updateModeToggleUi();
-  }
-}
-
-function toggleDensity() {
-  showAllBusts = !showAllBusts;
-  updateModeToggleUi();
-  if (showAllBusts) {
-    renderStaticComposition();
-  } else if (appMode === "continual") {
-    startContinualMode();
-  } else {
-    renderStaticComposition();
-  }
+  renderAllStatues();
 }
 
 /* --------------------------------------------------------------------------
-   Scholarly Attribution Drawer (Hover a bust to highlight its outline + eyes)
+   Scholarly Attribution Drawer (Hover a bust to highlight its lines)
    -------------------------------------------------------------------------- */
 
 function setHighlightedBust(uid) {
@@ -553,14 +284,12 @@ function appendNextDrawerBatch() {
 function renderAttributionList() {
   el.attributionList.innerHTML = "";
   el.attributionList.scrollTop = 0;
-  drawerItems = activeItems.length > 0 ? activeItems : poolBusts.slice(0, SET_SIZE);
+  drawerItems = activeItems.length > 0 ? activeItems : poolBusts;
   drawerRenderedCount = 0;
   const colName = activeCollection === "all" ? "3 Museums" : getCollectionLabel();
 
   if (el.drawerTitle) {
-    el.drawerTitle.textContent = showAllBusts
-      ? `${colName} — ${drawerItems.length} Busts`
-      : `Current Set — ${drawerItems.length} Busts`;
+    el.drawerTitle.textContent = `${colName} — ${drawerItems.length} Busts`;
   }
   if (el.drawerSubtitle) {
     el.drawerSubtitle.textContent =
@@ -757,13 +486,13 @@ el.surface.addEventListener("click", () => {
     suppressNextClick = false;
     return;
   }
-  handleCanvasAdvance();
+  renderAllStatues();
 });
 
 el.surface.addEventListener("keydown", (e) => {
   if (e.code === "Space" || e.code === "Enter") {
     e.preventDefault();
-    handleCanvasAdvance();
+    renderAllStatues();
   }
 });
 
@@ -776,7 +505,7 @@ window.addEventListener("keydown", (e) => {
     }
   } else if (e.code === "Space" && !el.drawer.classList.contains("is-open")) {
     e.preventDefault();
-    handleCanvasAdvance();
+    renderAllStatues();
   } else if (!el.drawer.classList.contains("is-open")) {
     if (e.key === "+" || e.key === "=") {
       e.preventDefault();
@@ -844,19 +573,9 @@ el.btnCollection?.addEventListener("click", (e) => {
   cycleCollection();
 });
 
-el.btnMode?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  toggleMode();
-});
-
 el.btnTheme?.addEventListener("click", (e) => {
   e.stopPropagation();
   toggleDarkMode();
-});
-
-el.btnDensity?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  toggleDensity();
 });
 
 el.btnZoomIn?.addEventListener("click", (e) => {
@@ -883,20 +602,12 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json?v=4");
+  const res = await fetch("./data/busts.json?v=5");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();
-
-  updateModeToggleUi();
   updateFooterLabels();
-  if (poolBusts.length > 0) {
-    if (showAllBusts || appMode === "static") {
-      renderStaticComposition();
-    } else {
-      startContinualMode();
-    }
-  }
+  renderAllStatues();
 }
 
 init();
