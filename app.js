@@ -1,16 +1,21 @@
 /**
  * Palimpsest 02 — Layered 0.5px Single-Line Sculpture Busts
  *
- * Always loads and overlays every aligned statue in the active collection
- * (never a subset): single-line outer silhouette, circular iris outlines,
- * and a single lip-parting mouth line per sculpture across three museums:
+ * Always loads and overlays every aligned statue in the active collection:
+ * single-line outer silhouette, circular iris outlines, single-line nose
+ * contour, and single lip-parting mouth line across three museums:
  *   - Rijksmuseum, Amsterdam (84)
  *   - Victoria & Albert Museum, London (60)
  *   - National Gallery of Art, Washington (63)
+ *
+ * Smoothly transitions between 6 alignment anchors (Eyes, Nose, Mouth, Head,
+ * Top, Base) using a retargetable easeInOutCubic tween (inspired by Vortex),
+ * and lets viewers toggle each drawing element (Outline, Eyes, Nose, Mouth).
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STAGGER_MS = 8;
+const TRANSITION_MS = 800; // Matches Vortex's calm 800ms easeInOutCubic glide
 
 const MUSEUM_META = {
   rijks: { short: "Rijksmuseum", name: "Rijksmuseum, Amsterdam", linkLabel: "Rijksmuseum ↗" },
@@ -19,20 +24,38 @@ const MUSEUM_META = {
 };
 
 const COLLECTION_ORDER = ["all", "rijks", "va", "nga"];
+const ALIGN_MODES = ["eyes", "nose", "mouth", "head", "top", "base"];
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 let allBusts = [];
 let activeCollection = "all"; // "all" | "rijks" | "va" | "nga"
+let activeAlign = "eyes"; // "eyes" | "nose" | "mouth" | "head" | "top" | "base"
 let poolBusts = [];
 let activeItems = [];
+let activeSlots = []; // { item, node, curTx, curTy, curS, fromTx, fromTy, fromS, toTx, toTy, toS }
+
+const visibleLayers = {
+  outline: true,
+  eyes: true,
+  nose: true,
+  mouth: true,
+};
 
 let renderToken = 0;
 let stampTimer = null;
+let alignRafId = null;
+let alignTweenStart = -Infinity;
 
 const el = {
   surface: document.getElementById("canvas-surface"),
   layerStack: document.getElementById("layer-stack"),
   svg: document.getElementById("palimpsest-svg"),
   layersGroup: document.getElementById("bust-layers"),
+  alignControls: document.getElementById("align-controls"),
+  layerControls: document.getElementById("layer-controls"),
   btnCollection: document.getElementById("btn-collection"),
   setIndicator: document.getElementById("set-indicator"),
   btnTheme: document.getElementById("btn-theme"),
@@ -69,6 +92,24 @@ function rebuildPool() {
       : allBusts.filter((b) => b.c === activeCollection);
 }
 
+function getAlignTransform(item, mode) {
+  if (mode === "eyes" || !item.al || !item.al[mode]) {
+    return [0, 0, 1];
+  }
+  return item.al[mode];
+}
+
+function applySlotTransform(slot, tx, ty, s) {
+  slot.curTx = tx;
+  slot.curTy = ty;
+  slot.curS = s;
+  if (Math.abs(tx) < 0.05 && Math.abs(ty) < 0.05 && Math.abs(s - 1) < 0.0005) {
+    slot.node.removeAttribute("transform");
+  } else {
+    slot.node.setAttribute("transform", `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(4)})`);
+  }
+}
+
 function createIrisCircle(irisTuple) {
   if (!Array.isArray(irisTuple) || irisTuple.length < 3) return null;
   const circle = document.createElementNS(SVG_NS, "circle");
@@ -95,6 +136,13 @@ function createBustSvgGroup(item) {
   if (leftIris) g.appendChild(leftIris);
   if (rightIris) g.appendChild(rightIris);
 
+  if (item.n) {
+    const nose = document.createElementNS(SVG_NS, "path");
+    nose.setAttribute("class", "bust-nose");
+    nose.setAttribute("d", item.n);
+    g.appendChild(nose);
+  }
+
   if (item.m) {
     const mouth = document.createElementNS(SVG_NS, "path");
     mouth.setAttribute("class", "bust-mouth");
@@ -105,14 +153,22 @@ function createBustSvgGroup(item) {
   return g;
 }
 
+function stopAlignTween() {
+  if (alignRafId !== null) {
+    cancelAnimationFrame(alignRafId);
+    alignRafId = null;
+  }
+}
+
 function clearLayers() {
   window.clearTimeout(stampTimer);
+  stopAlignTween();
+  activeSlots = [];
   el.layersGroup.classList.remove("has-highlight");
   el.layersGroup.replaceChildren();
 }
 
 function targetOpacityForCount(count) {
-  // Smoothly scale per-layer opacity so the aggregate stays gossamer across 60..207 statues
   return Number(Math.max(0.068, Math.min(0.14, 6.2 / Math.max(count, 40))).toFixed(4));
 }
 
@@ -127,6 +183,85 @@ function updateFooterLabels() {
   if (el.btnSources) {
     el.btnSources.textContent = `Sources (${total})`;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Smooth Retargetable Alignment Transition (borrowed from Vortex)
+   -------------------------------------------------------------------------- */
+
+function updateAlignButtonsUi() {
+  if (!el.alignControls) return;
+  el.alignControls.querySelectorAll("[data-align]").forEach((btn) => {
+    const active = btn.dataset.align === activeAlign;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function transitionToAlignment(mode) {
+  if (!ALIGN_MODES.includes(mode) || mode === activeAlign) return;
+  activeAlign = mode;
+  el.svg.dataset.align = mode;
+  updateAlignButtonsUi();
+
+  const now = performance.now();
+  // Retarget each bust cleanly from its *current* interpolated transform so rapid clicks never jump
+  for (let i = 0; i < activeSlots.length; i++) {
+    const slot = activeSlots[i];
+    const [tx, ty, s] = getAlignTransform(slot.item, mode);
+    slot.fromTx = slot.curTx;
+    slot.fromTy = slot.curTy;
+    slot.fromS = slot.curS;
+    slot.toTx = tx;
+    slot.toTy = ty;
+    slot.toS = s;
+  }
+  alignTweenStart = now;
+
+  if (alignRafId === null) {
+    const step = (ts) => {
+      const rawT = clamp01((ts - alignTweenStart) / TRANSITION_MS);
+      const e = easeInOutCubic(rawT);
+      for (let i = 0; i < activeSlots.length; i++) {
+        const slot = activeSlots[i];
+        const tx = lerp(slot.fromTx, slot.toTx, e);
+        const ty = lerp(slot.fromTy, slot.toTy, e);
+        const s = lerp(slot.fromS, slot.toS, e);
+        applySlotTransform(slot, tx, ty, s);
+      }
+      if (rawT < 1) {
+        alignRafId = requestAnimationFrame(step);
+      } else {
+        alignRafId = null;
+      }
+    };
+    alignRafId = requestAnimationFrame(step);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Element Visibility Toggles (Outline, Eyes, Nose, Mouth)
+   -------------------------------------------------------------------------- */
+
+function applyLayerVisibility() {
+  el.svg.classList.toggle("hide-outline", !visibleLayers.outline);
+  el.svg.classList.toggle("hide-eyes", !visibleLayers.eyes);
+  el.svg.classList.toggle("hide-nose", !visibleLayers.nose);
+  el.svg.classList.toggle("hide-mouth", !visibleLayers.mouth);
+
+  if (!el.layerControls) return;
+  el.layerControls.querySelectorAll("[data-layer]").forEach((btn) => {
+    const key = btn.dataset.layer;
+    const isOn = Boolean(visibleLayers[key]);
+    btn.classList.toggle("is-on", isOn);
+    btn.setAttribute("aria-pressed", String(isOn));
+  });
+}
+
+function toggleLayerElement(key) {
+  if (!(key in visibleLayers)) return;
+  visibleLayers[key] = !visibleLayers[key];
+  applyLayerVisibility();
 }
 
 /* --------------------------------------------------------------------------
@@ -146,6 +281,7 @@ function renderAllStatues() {
 
   activeItems = items;
   el.svg.dataset.count = String(items.length);
+  el.svg.dataset.align = activeAlign;
   updateFooterLabels();
 
   if (el.drawer.classList.contains("is-open")) {
@@ -157,7 +293,24 @@ function renderAllStatues() {
     if (token !== renderToken || i >= items.length) return;
     const chunk = [];
     for (let k = 0; k < batchPerTick && i < items.length; k++) {
-      const node = createBustSvgGroup(items[i]);
+      const item = items[i];
+      const node = createBustSvgGroup(item);
+      const [tx, ty, s] = getAlignTransform(item, activeAlign);
+      const slot = {
+        item,
+        node,
+        curTx: tx,
+        curTy: ty,
+        curS: s,
+        fromTx: tx,
+        fromTy: ty,
+        fromS: s,
+        toTx: tx,
+        toTy: ty,
+        toS: s,
+      };
+      applySlotTransform(slot, tx, ty, s);
+      activeSlots.push(slot);
       el.layersGroup.appendChild(node);
       chunk.push(node);
       i += 1;
@@ -314,7 +467,7 @@ function setDrawerOpen(open) {
 }
 
 /* --------------------------------------------------------------------------
-   Zoom & Pan (Mouse Wheel, Pinch, Drag, Keyboard)
+   Zoom & Pan (Mouse Wheel, Pinch, Drag, Keyboard — never reloads image)
    -------------------------------------------------------------------------- */
 
 const MIN_ZOOM = 0.5;
@@ -325,7 +478,6 @@ let zoom = 1;
 let panX = 0;
 let panY = 0;
 let wheelResetTimer = null;
-let suppressNextClick = false;
 const activePointers = new Map();
 let dragState = null;
 let pinchState = null;
@@ -416,7 +568,6 @@ el.surface.addEventListener("pointerdown", (e) => {
       startZoom: zoom,
     };
     dragState = null;
-    suppressNextClick = true;
     el.surface.classList.add("is-panning");
     return;
   }
@@ -451,7 +602,6 @@ el.surface.addEventListener("pointermove", (e) => {
     const dy = e.clientY - dragState.startY;
     if (!dragState.moved && Math.hypot(dx, dy) > 5) {
       dragState.moved = true;
-      suppressNextClick = true;
       el.surface.classList.add("is-panning");
       try {
         el.surface.setPointerCapture(e.pointerId);
@@ -500,6 +650,8 @@ window.addEventListener("keydown", (e) => {
       resetZoom();
     } else if (e.key === "d" || e.key === "D") {
       toggleDarkMode();
+    } else if (e.key >= "1" && e.key <= "6") {
+      transitionToAlignment(ALIGN_MODES[Number(e.key) - 1]);
     }
   }
 });
@@ -550,6 +702,20 @@ applyDarkMode();
    Control Bindings & Initialization
    -------------------------------------------------------------------------- */
 
+el.alignControls?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-align]");
+  if (!btn) return;
+  e.stopPropagation();
+  transitionToAlignment(btn.dataset.align);
+});
+
+el.layerControls?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-layer]");
+  if (!btn) return;
+  e.stopPropagation();
+  toggleLayerElement(btn.dataset.layer);
+});
+
 el.btnCollection?.addEventListener("click", (e) => {
   e.stopPropagation();
   cycleCollection();
@@ -584,10 +750,12 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json?v=6");
+  const res = await fetch("./data/busts.json?v=7");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();
+  updateAlignButtonsUi();
+  applyLayerVisibility();
   updateFooterLabels();
   renderAllStatues();
 }

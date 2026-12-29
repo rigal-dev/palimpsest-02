@@ -86,7 +86,7 @@ body {
 .shape-center {
   position: relative;
   width: 100%;
-  height: min(88vh, 860px);
+  height: min(86vh, 840px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,17 +111,14 @@ body {
   pointer-events: none;
 }
 
-/* Single-line 0.5px vector hairlines for every bust outline, iris, and mouth */
+/* Single-line 0.5px vector hairlines for every bust outline, iris, nose, and mouth */
 .bust-layer {
   transition: opacity 220ms ease;
 }
 
-.bust-layer.is-continual-slot {
-  transition: none;
-}
-
 .bust-outline,
 .bust-iris,
+.bust-nose,
 .bust-mouth {
   fill: none;
   stroke: var(--ink);
@@ -129,7 +126,15 @@ body {
   vector-effect: non-scaling-stroke;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 260ms ease, stroke-width 180ms ease;
+  transition: stroke 260ms ease, stroke-width 180ms ease, opacity 220ms ease;
+}
+
+/* Smooth element visibility toggles */
+.palimpsest-svg.hide-outline .bust-outline,
+.palimpsest-svg.hide-eyes .bust-iris,
+.palimpsest-svg.hide-nose .bust-nose,
+.palimpsest-svg.hide-mouth .bust-mouth {
+  opacity: 0;
 }
 
 .bust-layer.is-highlighted {
@@ -138,6 +143,7 @@ body {
 
 .bust-layer.is-highlighted .bust-outline,
 .bust-layer.is-highlighted .bust-iris,
+.bust-layer.is-highlighted .bust-nose,
 .bust-layer.is-highlighted .bust-mouth {
   stroke-width: 1.1px;
 }
@@ -146,24 +152,15 @@ body {
   opacity: 0.06 !important;
 }
 
-@media (max-width: 768px) {
-  .shape-center {
-    height: min(80vh, 720px);
-  }
-
-  .palimpsest-svg {
-    max-width: 96vw;
-  }
-}
-
 .quiet-header {
   position: fixed;
   top: 22px;
   left: 26px;
   right: 26px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 12px;
   z-index: 20;
   pointer-events: none;
 }
@@ -192,7 +189,45 @@ body {
   color: var(--muted);
 }
 
+.quiet-nav {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.nav-label {
+  color: var(--muted);
+  opacity: 0.7;
+  user-select: none;
+}
+
+.nav-btn.is-active {
+  color: var(--btn-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+.layer-btn {
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.layer-btn.is-on {
+  color: var(--btn-hover);
+}
+
+.layer-btn:not(.is-on) {
+  color: var(--muted);
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
 .header-actions {
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 14px;
@@ -217,7 +252,6 @@ body {
 }
 
 .mode-toggle:hover,
-.mode-toggle.is-continual,
 .theme-toggle.is-dark {
   color: var(--toggle-active);
 }
@@ -228,17 +262,8 @@ body {
   display: block;
 }
 
-.mode-toggle .icon-continual,
 .theme-toggle .icon-dark {
   display: none;
-}
-
-.mode-toggle.is-continual .icon-static {
-  display: none;
-}
-
-.mode-toggle.is-continual .icon-continual {
-  display: block;
 }
 
 .theme-toggle.is-dark .icon-light {
@@ -255,9 +280,10 @@ body {
   right: 0;
   bottom: 0;
   padding: 18px 26px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   font-size: 12px;
   color: var(--muted);
   pointer-events: none;
@@ -275,6 +301,7 @@ body {
 }
 
 .footer-actions {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -319,10 +346,6 @@ body {
 }
 
 .quiet-btn:hover {
-  color: var(--btn-hover);
-}
-
-.quiet-btn.is-active {
   color: var(--btn-hover);
 }
 
@@ -517,18 +540,40 @@ body {
   line-height: 1.45;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 860px) {
   .quiet-header {
     top: 16px;
     left: 18px;
     right: 18px;
+    grid-template-columns: 1fr auto;
+    row-gap: 10px;
+  }
+
+  #align-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
   .quiet-footer {
     padding: 14px 18px;
+    grid-template-columns: 1fr auto;
+    row-gap: 8px;
   }
 
-  .footer-meta {
-    gap: 6px;
+  .layer-nav {
+    grid-column: 1 / -1;
+    order: -1;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  .shape-center {
+    height: min(74vh, 680px);
+  }
+
+  .palimpsest-svg {
+    max-width: 96vw;
   }
 }
