@@ -885,7 +885,7 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json");
+  const res = await fetch("./data/busts.json?v=2");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();
