@@ -1,33 +1,37 @@
 /**
  * Palimpsest 02 — Layered 0.5px Single-Line Sculpture Busts
  *
- * Overlays aligned single-line outer silhouettes and single-line eye drawings
- * extracted from 84 no-background studio photographs of human bust sculptures
- * in the Rijksmuseum, Amsterdam (CC0 1.0 Public Domain).
- *
- * Modes:
- * - Continual (default): smoothly morphs a living stack of 24 aligned busts,
- *   dissolving the oldest form while a new bust fades into the aggregate.
- * - Static: draws a composed set one-by-one onto the paper; click or press
- *   Space to generate a new combination.
- * - Density toggle: switch between a curated 24-bust set and all 84 busts
- *   overlaid simultaneously.
+ * Overlays aligned single-line outer silhouettes, single-line eye contours,
+ * and central circular irises extracted from 207 no-background studio
+ * photographs of human bust sculptures across three collections:
+ *   - Rijksmuseum, Amsterdam (84)
+ *   - Victoria & Albert Museum, London (60)
+ *   - National Gallery of Art, Washington (63)
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SET_SIZE = 24;
 const SET_LAYER_OPACITY = 0.24;
-const ALL_LAYER_OPACITY = 0.125;
 
 const STATIC_STAGGER_MS = 38;
-const ALL_STAGGER_MS = 14;
+const ALL_STAGGER_MS = 8;
 
 const CONTINUAL_SWAP_MS = 460;
 const CONTINUAL_FADE_MS = 960;
 const CONTINUAL_INITIAL_STAGGER_MS = 48;
 const CONTINUAL_INITIAL_FADE_MS = 420;
 
+const MUSEUM_META = {
+  rijks: { short: "Rijksmuseum", name: "Rijksmuseum, Amsterdam", linkLabel: "Rijksmuseum ↗" },
+  va: { short: "V&A", name: "Victoria & Albert Museum, London", linkLabel: "V&A ↗" },
+  nga: { short: "National Gallery", name: "National Gallery of Art, Washington", linkLabel: "National Gallery ↗" },
+};
+
+const COLLECTION_ORDER = ["all", "rijks", "va", "nga"];
+
 let allBusts = [];
+let activeCollection = "all"; // "all" | "rijks" | "va" | "nga"
+let poolBusts = [];
 let dealQueue = [];
 let activeItems = [];
 let appMode = "continual"; // "continual" | "static"
@@ -45,6 +49,7 @@ const el = {
   layerStack: document.getElementById("layer-stack"),
   svg: document.getElementById("palimpsest-svg"),
   layersGroup: document.getElementById("bust-layers"),
+  btnCollection: document.getElementById("btn-collection"),
   setIndicator: document.getElementById("set-indicator"),
   btnMode: document.getElementById("btn-mode"),
   btnTheme: document.getElementById("btn-theme"),
@@ -70,42 +75,66 @@ function shuffleCopy(arr) {
   return copy;
 }
 
+function getCollectionLabel(col = activeCollection) {
+  if (col === "all") return "All Museums";
+  return MUSEUM_META[col]?.short || col;
+}
+
+function rebuildPool() {
+  poolBusts =
+    activeCollection === "all"
+      ? allBusts
+      : allBusts.filter((b) => b.c === activeCollection);
+  dealQueue = shuffleCopy(poolBusts);
+}
+
 function pullNextBust(excludeIds = null) {
-  if (allBusts.length === 0) return null;
+  if (poolBusts.length === 0) return null;
   let attempts = 0;
-  while (attempts < allBusts.length + 2) {
+  while (attempts < poolBusts.length + 2) {
     if (dealQueue.length === 0) {
-      dealQueue = shuffleCopy(allBusts);
+      dealQueue = shuffleCopy(poolBusts);
     }
     const candidate = dealQueue.shift();
-    if (!excludeIds || !excludeIds.has(candidate.id)) {
+    const uid = `${candidate.c}:${candidate.id}`;
+    if (!excludeIds || !excludeIds.has(uid)) {
       return candidate;
     }
     dealQueue.push(candidate);
     attempts += 1;
   }
-  return dealQueue.shift() || allBusts[0];
+  return dealQueue.shift() || poolBusts[0];
 }
 
 function dealBatch(count) {
-  if (count >= allBusts.length) {
-    return shuffleCopy(allBusts);
+  if (count >= poolBusts.length) {
+    return shuffleCopy(poolBusts);
   }
   const picked = [];
   const used = new Set();
-  while (picked.length < count && picked.length < allBusts.length) {
+  while (picked.length < count && picked.length < poolBusts.length) {
     const item = pullNextBust(used);
     if (!item) break;
-    used.add(item.id);
+    used.add(`${item.c}:${item.id}`);
     picked.push(item);
   }
   return picked;
 }
 
+function createIrisCircle(irisTuple) {
+  if (!Array.isArray(irisTuple) || irisTuple.length < 3) return null;
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("class", "bust-iris");
+  circle.setAttribute("cx", String(irisTuple[0]));
+  circle.setAttribute("cy", String(irisTuple[1]));
+  circle.setAttribute("r", String(irisTuple[2]));
+  return circle;
+}
+
 function createBustSvgGroup(item, isContinual = false) {
   const g = document.createElementNS(SVG_NS, "g");
   g.setAttribute("class", isContinual ? "bust-layer is-continual-slot" : "bust-layer");
-  g.dataset.bustId = item.id;
+  g.dataset.bustId = `${item.c}:${item.id}`;
   g.style.opacity = "0";
 
   const outline = document.createElementNS(SVG_NS, "path");
@@ -121,6 +150,12 @@ function createBustSvgGroup(item, isContinual = false) {
   rightEye.setAttribute("d", item.er);
 
   g.append(outline, leftEye, rightEye);
+
+  const leftIris = createIrisCircle(item.il);
+  const rightIris = createIrisCircle(item.ir);
+  if (leftIris) g.appendChild(leftIris);
+  if (rightIris) g.appendChild(rightIris);
+
   return g;
 }
 
@@ -139,18 +174,24 @@ function clearLayers() {
   el.layersGroup.replaceChildren();
 }
 
-function currentTargetOpacity() {
-  return showAllBusts ? ALL_LAYER_OPACITY : SET_LAYER_OPACITY;
+function currentTargetOpacity(countOverride = null) {
+  const count = countOverride ?? (showAllBusts ? poolBusts.length : Math.min(SET_SIZE, poolBusts.length));
+  if (!showAllBusts) return SET_LAYER_OPACITY;
+  // Smoothly scale layer opacity for larger aggregates (60..207) so eyes & hairlines stay gossamer
+  return Number(Math.max(0.068, Math.min(0.16, 6.2 / Math.max(count, 24))).toFixed(4));
 }
 
 function updateFooterLabels() {
-  const total = allBusts.length;
+  const total = poolBusts.length;
   const shown = showAllBusts ? total : Math.min(SET_SIZE, total);
 
+  if (el.btnCollection) {
+    el.btnCollection.textContent = getCollectionLabel();
+  }
   if (el.setIndicator) {
     el.setIndicator.textContent = showAllBusts
-      ? `All ${total} Busts`
-      : `${shown} of ${total} Busts`;
+      ? `${total} Busts`
+      : `${shown} of ${total}`;
   }
   if (el.btnDensity) {
     el.btnDensity.textContent = showAllBusts ? `Set of ${SET_SIZE}` : `All ${total}`;
@@ -169,10 +210,9 @@ function updateFooterLabels() {
    -------------------------------------------------------------------------- */
 
 function startContinualMode() {
-  if (allBusts.length === 0) return;
+  if (poolBusts.length === 0) return;
 
   if (showAllBusts) {
-    // When viewing all 84 busts simultaneously, render full aggregate cleanly
     renderStaticComposition();
     return;
   }
@@ -181,8 +221,8 @@ function startContinualMode() {
   const token = renderToken;
   clearLayers();
 
-  const targetCount = Math.min(SET_SIZE, allBusts.length);
-  const baseOpacity = currentTargetOpacity();
+  const targetCount = Math.min(SET_SIZE, poolBusts.length);
+  const baseOpacity = currentTargetOpacity(targetCount);
 
   el.svg.dataset.mode = "continual";
   continualLastSwapAt = performance.now();
@@ -191,7 +231,7 @@ function startContinualMode() {
   updateFooterLabels();
 
   const getActiveIdSet = () =>
-    new Set(continualSlots.filter((s) => s.state !== "exiting").map((s) => s.item.id));
+    new Set(continualSlots.filter((s) => s.state !== "exiting").map((s) => `${s.item.c}:${s.item.id}`));
 
   const syncActiveItems = () => {
     activeItems = continualSlots.filter((s) => s.state !== "exiting").map((s) => s.item);
@@ -221,7 +261,7 @@ function startContinualMode() {
           syncActiveItems();
         }
       }
-    } else if (now - continualLastSwapAt >= CONTINUAL_SWAP_MS && allBusts.length > targetCount) {
+    } else if (now - continualLastSwapAt >= CONTINUAL_SWAP_MS && poolBusts.length > targetCount) {
       const oldest = liveSlots.find((s) => s.state === "steady") || liveSlots[0];
       if (oldest) {
         oldest.state = "exiting";
@@ -277,20 +317,21 @@ function startContinualMode() {
 }
 
 /* --------------------------------------------------------------------------
-   Static Layered Mode (Plots each bust outline & eyes cleanly onto paper)
+   Static Layered Mode (Plots each bust outline, eyes & irises onto paper)
    -------------------------------------------------------------------------- */
 
 function renderStaticComposition() {
-  if (allBusts.length === 0) return;
+  if (poolBusts.length === 0) return;
 
   renderToken += 1;
   const token = renderToken;
   clearLayers();
 
-  const count = showAllBusts ? allBusts.length : Math.min(SET_SIZE, allBusts.length);
+  const count = showAllBusts ? poolBusts.length : Math.min(SET_SIZE, poolBusts.length);
   const items = dealBatch(count);
-  const targetOpacity = currentTargetOpacity();
+  const targetOpacity = currentTargetOpacity(count);
   const staggerMs = showAllBusts ? ALL_STAGGER_MS : STATIC_STAGGER_MS;
+  const batchPerTick = showAllBusts && items.length > 100 ? 3 : 1;
 
   activeItems = items;
   el.svg.dataset.mode = showAllBusts ? "all" : "static";
@@ -303,13 +344,18 @@ function renderStaticComposition() {
   let i = 0;
   const stampNext = () => {
     if (token !== renderToken || i >= items.length) return;
-    const item = items[i];
-    i += 1;
-    const node = createBustSvgGroup(item, false);
-    el.layersGroup.appendChild(node);
+    const chunk = [];
+    for (let k = 0; k < batchPerTick && i < items.length; k++) {
+      const node = createBustSvgGroup(items[i], false);
+      el.layersGroup.appendChild(node);
+      chunk.push(node);
+      i += 1;
+    }
     requestAnimationFrame(() => {
       if (token !== renderToken) return;
-      node.style.opacity = String(targetOpacity);
+      for (const node of chunk) {
+        node.style.opacity = String(targetOpacity);
+      }
     });
     if (i < items.length) {
       stampTimer = window.setTimeout(stampNext, staggerMs);
@@ -330,8 +376,23 @@ function handleCanvasAdvance() {
 }
 
 /* --------------------------------------------------------------------------
-   Mode & Density Toggles
+   Collection, Mode & Density Toggles
    -------------------------------------------------------------------------- */
+
+function cycleCollection() {
+  const idx = COLLECTION_ORDER.indexOf(activeCollection);
+  activeCollection = COLLECTION_ORDER[(idx + 1) % COLLECTION_ORDER.length];
+  rebuildPool();
+  updateModeToggleUi();
+  if (showAllBusts || appMode === "static") {
+    renderStaticComposition();
+  } else {
+    startContinualMode();
+  }
+  if (el.drawer.classList.contains("is-open")) {
+    renderAttributionList();
+  }
+}
 
 function updateModeToggleUi() {
   if (!el.btnMode) return;
@@ -365,8 +426,7 @@ function toggleMode() {
   } else {
     appMode = "static";
     stopContinualLoop();
-    // Freeze the currently visible continual layers cleanly in place as a static composition
-    const baseOpacity = currentTargetOpacity();
+    const baseOpacity = currentTargetOpacity(SET_SIZE);
     for (let i = continualSlots.length - 1; i >= 0; i--) {
       const slot = continualSlots[i];
       if (slot.state === "exiting") {
@@ -398,77 +458,120 @@ function toggleDensity() {
    Scholarly Attribution Drawer (Hover a bust to highlight its outline + eyes)
    -------------------------------------------------------------------------- */
 
-function setHighlightedBust(bustId) {
+function setHighlightedBust(uid) {
   const nodes = el.layersGroup.querySelectorAll(".bust-layer");
-  if (!bustId) {
+  if (!uid) {
     el.layersGroup.classList.remove("has-highlight");
     nodes.forEach((n) => n.classList.remove("is-highlighted"));
     return;
   }
   let matched = false;
   nodes.forEach((n) => {
-    const isHit = n.dataset.bustId === bustId;
+    const isHit = n.dataset.bustId === uid;
     n.classList.toggle("is-highlighted", isHit);
     if (isHit) matched = true;
   });
   el.layersGroup.classList.toggle("has-highlight", matched);
 }
 
-function renderAttributionList() {
-  el.attributionList.innerHTML = "";
-  const list = activeItems.length > 0 ? activeItems : allBusts.slice(0, SET_SIZE);
-  if (el.drawerTitle) {
-    el.drawerTitle.textContent = showAllBusts
-      ? `Complete Set — ${list.length} Busts`
-      : `Current Set — ${list.length} Busts`;
-  }
-  el.drawerSubtitle.textContent = "Rijksmuseum, Amsterdam · CC0 1.0";
+const DRAWER_PAGE_SIZE = 36;
+let drawerItems = [];
+let drawerRenderedCount = 0;
 
+function createSourceCard(item) {
+  const uid = `${item.c}:${item.id}`;
+  const metaInfo = MUSEUM_META[item.c] || { short: "", linkLabel: "Museum ↗" };
+
+  const card = document.createElement("article");
+  card.className = "source-card";
+  card.addEventListener("mouseenter", () => setHighlightedBust(uid));
+  card.addEventListener("mouseleave", () => setHighlightedBust(null));
+
+  const thumb = document.createElement("img");
+  thumb.className = "source-thumb";
+  thumb.src = item.s;
+  thumb.alt = item.t;
+  thumb.loading = "lazy";
+  thumb.decoding = "async";
+  thumb.referrerPolicy = "no-referrer";
+
+  const meta = document.createElement("div");
+  meta.className = "source-meta";
+
+  const title = document.createElement("h4");
+  title.className = "source-title";
+  title.textContent = item.t;
+
+  const artist = document.createElement("p");
+  artist.className = "source-artist";
+  artist.textContent = item.d ? `${item.a} (${item.d})` : item.a;
+
+  const links = document.createElement("div");
+  links.className = "source-links";
+
+  const idSpan = document.createElement("span");
+  idSpan.className = "source-id";
+  idSpan.textContent = item.id;
+
+  const webLink = document.createElement("a");
+  webLink.className = "source-link";
+  webLink.href = item.u;
+  webLink.target = "_blank";
+  webLink.rel = "noopener noreferrer";
+  webLink.textContent = metaInfo.linkLabel;
+
+  links.append(idSpan, webLink);
+  meta.append(title, artist, links);
+  card.append(thumb, meta);
+  return card;
+}
+
+function appendNextDrawerBatch() {
+  const existingBtn = el.attributionList.querySelector(".drawer-load-more");
+  if (existingBtn) existingBtn.remove();
+
+  const nextEnd = Math.min(drawerItems.length, drawerRenderedCount + DRAWER_PAGE_SIZE);
   const fragment = document.createDocumentFragment();
-  list.forEach((item) => {
-    const card = document.createElement("article");
-    card.className = "source-card";
-    card.addEventListener("mouseenter", () => setHighlightedBust(item.id));
-    card.addEventListener("mouseleave", () => setHighlightedBust(null));
+  for (let i = drawerRenderedCount; i < nextEnd; i++) {
+    fragment.appendChild(createSourceCard(drawerItems[i]));
+  }
+  drawerRenderedCount = nextEnd;
 
-    const thumb = document.createElement("img");
-    thumb.className = "source-thumb";
-    thumb.src = item.s;
-    thumb.alt = item.t;
-    thumb.loading = "lazy";
-
-    const meta = document.createElement("div");
-    meta.className = "source-meta";
-
-    const title = document.createElement("h4");
-    title.className = "source-title";
-    title.textContent = item.t;
-
-    const artist = document.createElement("p");
-    artist.className = "source-artist";
-    artist.textContent = item.d ? `${item.a} (${item.d})` : item.a;
-
-    const links = document.createElement("div");
-    links.className = "source-links";
-
-    const idSpan = document.createElement("span");
-    idSpan.className = "source-id";
-    idSpan.textContent = item.id;
-
-    const webLink = document.createElement("a");
-    webLink.className = "source-link";
-    webLink.href = item.u;
-    webLink.target = "_blank";
-    webLink.rel = "noopener noreferrer";
-    webLink.textContent = "Rijksmuseum ↗";
-
-    links.append(idSpan, webLink);
-    meta.append(title, artist, links);
-    card.append(thumb, meta);
-    fragment.appendChild(card);
-  });
+  if (drawerRenderedCount < drawerItems.length) {
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "drawer-load-more";
+    moreBtn.textContent = `Show more (${drawerRenderedCount} of ${drawerItems.length})`;
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      appendNextDrawerBatch();
+    });
+    fragment.appendChild(moreBtn);
+  }
 
   el.attributionList.appendChild(fragment);
+}
+
+function renderAttributionList() {
+  el.attributionList.innerHTML = "";
+  el.attributionList.scrollTop = 0;
+  drawerItems = activeItems.length > 0 ? activeItems : poolBusts.slice(0, SET_SIZE);
+  drawerRenderedCount = 0;
+  const colName = activeCollection === "all" ? "3 Museums" : getCollectionLabel();
+
+  if (el.drawerTitle) {
+    el.drawerTitle.textContent = showAllBusts
+      ? `${colName} — ${drawerItems.length} Busts`
+      : `Current Set — ${drawerItems.length} Busts`;
+  }
+  if (el.drawerSubtitle) {
+    el.drawerSubtitle.textContent =
+      activeCollection === "all"
+        ? "Rijksmuseum · V&A · National Gallery of Art"
+        : MUSEUM_META[activeCollection]?.name || "";
+  }
+
+  appendNextDrawerBatch();
 }
 
 function setDrawerOpen(open) {
@@ -488,7 +591,7 @@ function setDrawerOpen(open) {
    -------------------------------------------------------------------------- */
 
 const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 5.0;
+const MAX_ZOOM = 6.0;
 const ZOOM_STEP = 1.25;
 
 let zoom = 1;
@@ -738,6 +841,11 @@ applyDarkMode();
    Control Bindings & Initialization
    -------------------------------------------------------------------------- */
 
+el.btnCollection?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  cycleCollection();
+});
+
 el.btnMode?.addEventListener("click", (e) => {
   e.stopPropagation();
   toggleMode();
@@ -780,11 +888,11 @@ async function init() {
   const res = await fetch("./data/busts.json");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
-  dealQueue = shuffleCopy(allBusts);
+  rebuildPool();
 
   updateModeToggleUi();
   updateFooterLabels();
-  if (allBusts.length > 0) {
+  if (poolBusts.length > 0) {
     startContinualMode();
   }
 }

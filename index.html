@@ -3,24 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Palimpsest 02 — Rijksmuseum Sculpture Busts</title>
+  <title>Palimpsest 02 — Sculpture Busts</title>
   <meta
     name="description"
-    content="A frameless minimalist artwork overlapping aligned 0.5px single-line outlines and eyes of 84 public-domain human bust sculptures from the Rijksmuseum, Amsterdam."
+    content="A frameless minimalist artwork overlapping aligned 0.5px single-line outlines, eyes, and central irises of 207 human bust sculptures from the Rijksmuseum, V&A, and National Gallery of Art."
   />
   <link
     rel="icon"
     type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8e0d2'/%3E%3Cellipse cx='16' cy='15' rx='7' ry='9' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.55'/%3E%3Cellipse cx='16' cy='16' rx='8.5' ry='10' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.35'/%3E%3Cpath d='M11.5 13.5q2-1.4 3.5 0q-1.5 1.4-3.5 0zm5.5 0q2-1.4 3.5 0q-1.5 1.4-3.5 0z' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.85'/%3E%3C/svg%3E"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8e0d2'/%3E%3Cellipse cx='16' cy='15' rx='7' ry='9' fill='none' stroke='%231d1a17' stroke-width='0.9' opacity='0.55'/%3E%3Cellipse cx='16' cy='16' rx='8.5' ry='10' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.35'/%3E%3Cpath d='M11.2 13.5q2-1.4 3.6 0q-1.6 1.4-3.6 0zm6 0q2-1.4 3.6 0q-1.6 1.4-3.6 0z' fill='none' stroke='%231d1a17' stroke-width='0.85' opacity='0.85'/%3E%3Ccircle cx='13' cy='13.5' r='0.9' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.9'/%3E%3Ccircle cx='19' cy='13.5' r='0.9' fill='none' stroke='%231d1a17' stroke-width='0.75' opacity='0.9'/%3E%3C/svg%3E"
   />
   <link rel="preconnect" href="https://iiif.micr.io" crossorigin />
+  <link rel="preconnect" href="https://framemark.vam.ac.uk" crossorigin />
+  <link rel="preconnect" href="https://api.nga.gov" crossorigin />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="quiet-header">
     <div class="title-group">
       <h1 class="app-title">Palimpsest 02</h1>
-      <p class="app-subtitle">Rijksmuseum · Sculpture Busts</p>
+      <p class="app-subtitle">Rijksmuseum · V&amp;A · National Gallery of Art</p>
     </div>
     <div class="header-actions">
       <button
@@ -64,7 +66,7 @@
     class="canvas-surface"
     role="button"
     tabindex="0"
-    aria-label="Aligned Rijksmuseum bust outlines and eye drawings. Scroll or pinch to zoom, drag to pan, click anywhere or press Space for the next set."
+    aria-label="Aligned museum sculpture bust outlines, eyes, and central irises. Scroll or pinch to zoom, drag to pan, click anywhere or press Space for the next set."
   >
     <div id="layer-stack" class="shape-center">
       <svg
@@ -81,11 +83,13 @@
 
   <footer class="quiet-footer">
     <div class="footer-meta">
-      <span id="set-indicator" class="quiet-credit">Sculpture Busts</span>
+      <button id="btn-collection" class="quiet-btn" type="button" title="Cycle museum collection (All, Rijksmuseum, V&amp;A, National Gallery)">All Museums</button>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <button id="btn-density" class="quiet-btn" type="button" title="Toggle between 24-bust set and all 84 busts">All 84</button>
+      <span id="set-indicator" class="quiet-credit">24 of 207</span>
       <span class="footer-sep" aria-hidden="true">&middot;</span>
-      <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources</button>
+      <button id="btn-density" class="quiet-btn" type="button" title="Toggle between 24-bust set and all busts in collection">All 207</button>
+      <span class="footer-sep" aria-hidden="true">&middot;</span>
+      <button id="btn-sources" class="quiet-btn" type="button" aria-expanded="false">Sources (24)</button>
     </div>
     <div class="footer-actions">
       <div class="zoom-controls" aria-label="Canvas zoom">
@@ -101,7 +105,7 @@
     <div class="drawer-header">
       <div>
         <h2 class="drawer-title">Current Set — Sculpture Busts</h2>
-        <p id="drawer-subtitle" class="drawer-subtitle">Rijksmuseum, Amsterdam · CC0 1.0</p>
+        <p id="drawer-subtitle" class="drawer-subtitle">Rijksmuseum · V&amp;A · National Gallery of Art</p>
       </div>
       <button id="btn-close-drawer" class="icon-btn" type="button" aria-label="Close sources">&times;</button>
     </div>
@@ -109,11 +113,12 @@
     <div id="attribution-list" class="attribution-list"></div>
 
     <div class="drawer-legal">
-      <h3>CC0 1.0 Public Domain</h3>
+      <h3>Open Access &amp; Public Domain</h3>
       <p>
-        All bust outlines and eye drawings are derived from studio photographs of public-domain
-        sculptures in the <strong>Rijksmuseum, Amsterdam</strong>. Derived compositions are free of
-        copyright restrictions for commercial and non-commercial use.
+        All bust outlines, eye contours, and central irises are derived from studio photographs of
+        public-domain and open-access sculptures from the <strong>Rijksmuseum, Amsterdam</strong> (CC0 1.0),
+        the <strong>Victoria &amp; Albert Museum, London</strong>, and the
+        <strong>National Gallery of Art, Washington</strong> (CC0 1.0).
       </p>
     </div>
   </aside>
