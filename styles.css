@@ -111,7 +111,7 @@ body {
   pointer-events: none;
 }
 
-/* Single-line 0.5px vector hairlines for every bust outline and iris outline */
+/* Single-line 0.5px vector hairlines for every bust outline, iris, and mouth */
 .bust-layer {
   transition: opacity 220ms ease;
 }
@@ -121,7 +121,8 @@ body {
 }
 
 .bust-outline,
-.bust-iris {
+.bust-iris,
+.bust-mouth {
   fill: none;
   stroke: var(--ink);
   stroke-width: 0.5px;
@@ -136,7 +137,8 @@ body {
 }
 
 .bust-layer.is-highlighted .bust-outline,
-.bust-layer.is-highlighted .bust-iris {
+.bust-layer.is-highlighted .bust-iris,
+.bust-layer.is-highlighted .bust-mouth {
   stroke-width: 1.1px;
 }
 

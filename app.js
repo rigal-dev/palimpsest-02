@@ -147,6 +147,13 @@ function createBustSvgGroup(item, isContinual = false) {
   if (leftIris) g.appendChild(leftIris);
   if (rightIris) g.appendChild(rightIris);
 
+  if (item.m) {
+    const mouth = document.createElementNS(SVG_NS, "path");
+    mouth.setAttribute("class", "bust-mouth");
+    mouth.setAttribute("d", item.m);
+    g.appendChild(mouth);
+  }
+
   return g;
 }
 
@@ -876,7 +883,7 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json?v=3");
+  const res = await fetch("./data/busts.json?v=4");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();

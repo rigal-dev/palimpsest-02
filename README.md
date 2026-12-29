@@ -6,7 +6,7 @@ A minimalist layered line-drawing artwork built from **207** public-domain and o
 - **National Gallery of Art, Washington** — 63 sculpture busts (CC0 1.0)
 - **Victoria & Albert Museum, London** — 60 sculpture busts (Open Access)
 
-Each sculpture was selected strictly from clean, no-background studio photographs of frontal and near-frontal human busts, aligned to a shared canonical scale and leveled eye axis, and distilled into delicate `0.5px` single-line drawings — one continuous outer silhouette and one circular iris outline for each eye. Overlaid with subtle opacity (all 207 busts by default), the overlapping forms emerge into a new aggregated sculptural silhouette anchored by two luminous, aggregated iris rings.
+Each sculpture was selected strictly from clean, no-background studio photographs of frontal and near-frontal human busts, aligned to a shared canonical scale and leveled eye axis, and distilled into delicate `0.5px` single-line drawings — one continuous outer silhouette, one circular iris outline for each eye, and one single lip-parting line for the mouth. Overlaid with subtle opacity (all 207 busts by default), the overlapping forms emerge into a new aggregated sculptural silhouette anchored by luminous aggregated iris rings and a layered mouth line.
 
 Live: https://rigal-dev.github.io/palimpsest-02/
 
