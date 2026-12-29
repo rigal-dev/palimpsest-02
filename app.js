@@ -481,21 +481,6 @@ function endPointer(e) {
 el.surface.addEventListener("pointerup", endPointer);
 el.surface.addEventListener("pointercancel", endPointer);
 
-el.surface.addEventListener("click", () => {
-  if (suppressNextClick) {
-    suppressNextClick = false;
-    return;
-  }
-  renderAllStatues();
-});
-
-el.surface.addEventListener("keydown", (e) => {
-  if (e.code === "Space" || e.code === "Enter") {
-    e.preventDefault();
-    renderAllStatues();
-  }
-});
-
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
     if (el.drawer.classList.contains("is-open")) {
@@ -503,9 +488,6 @@ window.addEventListener("keydown", (e) => {
     } else if (zoom !== 1 || panX !== 0 || panY !== 0) {
       resetZoom();
     }
-  } else if (e.code === "Space" && !el.drawer.classList.contains("is-open")) {
-    e.preventDefault();
-    renderAllStatues();
   } else if (!el.drawer.classList.contains("is-open")) {
     if (e.key === "+" || e.key === "=") {
       e.preventDefault();
@@ -602,7 +584,7 @@ el.btnCloseDrawer?.addEventListener("click", () => setDrawerOpen(false));
 el.drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
 async function init() {
-  const res = await fetch("./data/busts.json?v=5");
+  const res = await fetch("./data/busts.json?v=6");
   const dataset = await res.json();
   allBusts = Array.isArray(dataset.items) ? dataset.items : [];
   rebuildPool();
