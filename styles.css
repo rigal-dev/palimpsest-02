@@ -48,9 +48,6 @@ body {
 .canvas-surface {
   position: fixed;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: default;
   user-select: none;
   touch-action: none;
@@ -67,62 +64,13 @@ body {
   cursor: grabbing;
 }
 
-.shape-center {
-  position: relative;
+.palimpsest-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: min(84vh, 820px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  transform-origin: center center;
-  transform: translate3d(var(--pan-x, 0px), var(--pan-y, 0px), 0) scale(var(--zoom, 1));
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.canvas-surface.is-panning .shape-center,
-.canvas-surface.is-wheeling .shape-center {
-  transition: none;
-}
-
-.palimpsest-svg {
-  display: block;
   height: 100%;
-  width: auto;
-  max-width: 92vw;
-  overflow: visible;
+  display: block;
   pointer-events: none;
-}
-
-/* Single-line 0.5px vector hairlines for every bust outline, iris, nose, and mouth */
-.bust-layer {
-  transition: opacity 220ms ease;
-}
-
-.bust-outline,
-.bust-iris,
-.bust-nose,
-.bust-mouth {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 0.5px;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke 260ms ease, stroke-width 180ms ease, opacity 220ms ease;
-}
-
-.bust-nose {
-  opacity: 0.5;
-}
-
-/* Smooth element visibility toggles */
-.palimpsest-svg.hide-outline .bust-outline,
-.palimpsest-svg.hide-eyes .bust-iris,
-.palimpsest-svg.hide-nose .bust-nose,
-.palimpsest-svg.hide-mouth .bust-mouth {
-  opacity: 0;
 }
 
 .quiet-header {
@@ -133,6 +81,7 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 16px;
   z-index: 20;
   pointer-events: none;
 }
@@ -165,6 +114,7 @@ body {
   display: inline-flex;
   align-items: center;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .mode-toggle {
@@ -344,13 +294,5 @@ body {
 
   .footer-actions {
     grid-column: 2;
-  }
-
-  .shape-center {
-    height: min(72vh, 660px);
-  }
-
-  .palimpsest-svg {
-    max-width: 96vw;
   }
 }
