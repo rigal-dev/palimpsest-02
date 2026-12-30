@@ -99,16 +99,16 @@ let revealOrigin = -Infinity;
 
 const visibleLayers = {
   outline: true,
-  eyes: true,
-  nose: true,
-  mouth: true,
+  eyes: false,
+  nose: false,
+  mouth: false,
 };
 
 const layerTweens = {
   outline: { cur: 1, from: 1, to: 1, start: -Infinity, active: false },
-  eyes: { cur: 1, from: 1, to: 1, start: -Infinity, active: false },
-  nose: { cur: 1, from: 1, to: 1, start: -Infinity, active: false },
-  mouth: { cur: 1, from: 1, to: 1, start: -Infinity, active: false },
+  eyes: { cur: 0, from: 0, to: 0, start: -Infinity, active: false },
+  nose: { cur: 0, from: 0, to: 0, start: -Infinity, active: false },
+  mouth: { cur: 0, from: 0, to: 0, start: -Infinity, active: false },
 };
 
 let rafId = null;
